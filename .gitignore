@@ -1,0 +1,22 @@
+# Ambientes virtuais e cache Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Variáveis de ambiente e segredos locais (NUNCA versionar)
+.env
+.env.local
+
+# Banco de dados SQLite local
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Sistema / IDE
+.DS_Store
+Thumbs.db
