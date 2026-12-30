@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Incident Command Hub — SRE &amp; SLO Intelligence</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">SRE</div>
+      <div>
+        <h1>Incident Command Hub</h1>
+        <p class="subtitle">SLO Error Budget Intelligence, Multi-Window Burn Rate &amp; Postmortem Cockpit</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="systemStatusPill" class="status-pill">Carregando telemetria...</span>
+      <button id="themeToggleBtn" type="button" class="btn btn-ghost" title="Alternar tema claro/escuro">
+        Tema Claro/Escuro
+      </button>
+      <button id="simulateSpikeBtn" type="button" class="btn btn-warning">
+        Simular Pico de Burn (Chaos)
+      </button>
+      <button id="openCreateModalBtn" type="button" class="btn btn-primary">
+        + Declarar Incidente
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="kpi-grid" aria-label="Indicadores Executivos SRE">
+      <article class="kpi-card">
+        <span class="kpi-label">Incidentes Ativos</span>
+        <strong id="kpiActiveCount" class="kpi-value">--</strong>
+        <span id="kpiSev1Hint" class="kpi-meta">-- críticos (SEV1)</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">MTTA Médio (Reconhecimento)</span>
+        <strong id="kpiMtta" class="kpi-value">--</strong>
+        <span class="kpi-meta">Meta operacional &lt; 10 min</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">MTTR Médio (Resolução)</span>
+        <strong id="kpiMttr" class="kpi-value">--</strong>
+        <span id="kpiResolvedHint" class="kpi-meta">-- resolvidos no histórico</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Error Budget Global (30d)</span>
+        <strong id="kpiGlobalBudget" class="kpi-value">--</strong>
+        <span id="kpiCriticalBurnHint" class="kpi-meta">-- serviços em burn crítico</span>
+      </article>
+    </section>
+
+    <section class="analytics-grid">
+      <article class="panel">
+        <div class="panel-header">
+          <h2>Matriz de Microsserviços &amp; SLO Error Budget</h2>
+          <span class="panel-caption">Fórmula Google SRE: Critical Page &ge; 14.4x | Fast Burn &ge; 6.0x</span>
+        </div>
+        <div class="table-wrap">
+          <table class="slo-table">
+            <thead>
+              <tr>
+                <th>Serviço</th>
+                <th>SLO Alvo</th>
+                <th>Disp. 30d</th>
+                <th>Error Budget</th>
+                <th>Burn 1h</th>
+                <th>Latência P95</th>
+              </tr>
+            </thead>
+            <tbody id="servicesTableBody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <h2>Radar Visual de Burn Rate (1h) &amp; Orçamento Restante</h2>
+          <span class="panel-caption">Comparativo em tempo real contra limiares de alerta SRE</span>
+        </div>
+        <div id="burnChartContainer" class="chart-container" role="img" aria-label="Gráfico de Burn Rate por serviço"></div>
+      </article>
+    </section>
+
+    <section class="command-grid">
+      <article class="panel">
+        <div class="panel-header">
+          <h2>Quadro Operacional de Incidentes</h2>
+          <span id="incidentCountBadge" class="badge">0</span>
+        </div>
+        <div class="filters-bar">
+          <input
+            id="searchInput"
+            type="search"
+            class="input"
+            placeholder="Filtrar por título, sintoma ou commander..."
+            aria-label="Buscar incidentes"
+          />
+          <select id="statusFilter" class="select" aria-label="Filtrar por status">
+            <option value="">Todos os Status</option>
+            <option value="OPEN">OPEN</option>
+            <option value="ACKNOWLEDGED">ACKNOWLEDGED</option>
+            <option value="MITIGATED">MITIGATED</option>
+            <option value="RESOLVED">RESOLVED</option>
+          </select>
+          <select id="severityFilter" class="select" aria-label="Filtrar por severidade">
+            <option value="">Todas Severidades</option>
+            <option value="SEV1">SEV1</option>
+            <option value="SEV2">SEV2</option>
+            <option value="SEV3">SEV3</option>
+          </select>
+        </div>
+        <div id="incidentList" class="incident-list"></div>
+      </article>
+
+      <article class="panel detail-panel">
+        <div id="incidentEmptyState" class="empty-state">
+          Selecione um incidente à esquerda para comandar transições de estado, registrar ações na timeline ou gerar o Postmortem SRE.
+        </div>
+
+        <div id="incidentDetailContent" class="hidden">
+          <div class="detail-header">
+            <div>
+              <div class="detail-badges">
+                <span id="detailIdBadge" class="mono-tag"></span>
+                <span id="detailSeverityBadge" class="badge"></span>
+                <span id="detailStatusBadge" class="badge"></span>
+              </div>
+              <h2 id="detailTitle" class="detail-title"></h2>
+              <p id="detailMeta" class="detail-meta"></p>
+            </div>
+            <button id="openPostmortemBtn" type="button" class="btn btn-secondary">
+              Gerar Postmortem (.md)
+            </button>
+          </div>
+
+          <p id="detailSummary" class="detail-summary"></p>
+
+          <div class="metrics-strip">
+            <div>
+              <span class="mini-label">MTTA</span>
+              <strong id="detailMtta">--</strong>
+            </div>
+            <div>
+              <span class="mini-label">MTTR</span>
+              <strong id="detailMttr">--</strong>
+            </div>
+            <div>
+              <span class="mini-label">Serviço</span>
+              <strong id="detailService">--</strong>
+            </div>
+          </div>
+
+          <div id="rootCauseBox" class="rca-box hidden">
+            <strong>Causa Raiz Registrada (RCA):</strong>
+            <p id="detailRootCause"></p>
+          </div>
+
+          <div id="transitionSection" class="transition-box">
+            <h3>Comandar Transição de Ciclo de Vida</h3>
+            <div class="form-row">
+              <input
+                id="transitionActorInput"
+                type="text"
+                class="input"
+                value="Engenheiro SRE de Plantão"
+                placeholder="Responsável pela ação"
+              />
+              <input
+                id="transitionNoteInput"
+                type="text"
+                class="input"
+                placeholder="Nota operacional (ex.: failover concluído)"
+              />
+            </div>
+            <textarea
+              id="transitionRootCauseInput"
+              class="textarea"
+              rows="2"
+              placeholder="Causa raiz detalhada (obrigatória ao encerrar como RESOLVED — mín. 10 caracteres)"
+            ></textarea>
+            <div id="transitionButtons" class="action-buttons"></div>
+          </div>
+
+          <div class="timeline-section">
+            <h3>Linha do Tempo Auditável (UTC)</h3>
+            <form id="addNoteForm" class="note-form">
+              <input
+                id="noteAuthorInput"
+                type="text"
+                class="input note-author"
+                value="Plantão SRE"
+                required
+                minlength="2"
+                placeholder="Autor"
+              />
+              <input
+                id="noteMessageInput"
+                type="text"
+                class="input note-msg"
+                required
+                minlength="3"
+                placeholder="Registrar evidência, comando executado ou hipótese..."
+              />
+              <button type="submit" class="btn btn-secondary">Registrar</button>
+            </form>
+            <ul id="timelineList" class="timeline-list"></ul>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div id="createModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="createModalTitle">Declarar Novo Incidente</h2>
+        <button id="closeCreateModalBtn" type="button" class="btn btn-ghost">Fechar</button>
+      </div>
+      <form id="createIncidentForm" class="modal-form">
+        <label>
+          Serviço Impactado
+          <select id="createServiceSelect" class="select" required></select>
+        </label>
+        <div class="form-row">
+          <label>
+            Severidade
+            <select id="createSeveritySelect" class="select" required>
+              <option value="SEV1">SEV1 — Crítico (Impacto Direto)</option>
+              <option value="SEV2">SEV2 — Alta Degradação</option>
+              <option value="SEV3">SEV3 — Impacto Parcial</option>
+            </select>
+          </label>
+          <label>
+            Incident Commander
+            <input id="createCommanderInput" type="text" class="input" required minlength="2" value="SRE On-Call" />
+          </label>
+        </div>
+        <label>
+          Título Objetivo
+          <input id="createTitleInput" type="text" class="input" required minlength="5" placeholder="Ex.: Erro 503 intermitente na liquidação PIX" />
+        </label>
+        <label>
+          Sintoma &amp; Impacto Observado
+          <textarea id="createSummaryInput" class="textarea" rows="3" required minlength="10" placeholder="Descreva métricas afetadas, escopo de usuários e hipótese inicial..."></textarea>
+        </label>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary">Abrir Incidente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="postmortemModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pmModalTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="pmModalTitle">Postmortem SRE Gerado Automaticamente</h2>
+        <div class="action-buttons">
+          <button id="copyPostmortemBtn" type="button" class="btn btn-secondary">Copiar Markdown</button>
+          <button id="downloadPostmortemBtn" type="button" class="btn btn-primary">Baixar .md</button>
+          <button id="closePostmortemBtn" type="button" class="btn btn-ghost">Fechar</button>
+        </div>
+      </div>
+      <pre id="postmortemContent" class="postmortem-pre"></pre>
+    </div>
+  </div>
+
+  <div id="toastBanner" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
