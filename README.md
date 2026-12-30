@@ -1,5 +1,6 @@
 # Incident Command Hub — SRE Operations & SLO Error Budget Dashboard
 
+[![CI](https://github.com/geovanesantiago789/incident-command-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/geovanesantiago789/incident-command-hub/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Full--Stack-009688?logo=fastapi&logoColor=white)
 ![Frontend](https://img.shields.io/badge/UI-Responsive%20SPA%20%2B%20SVG%20Telemetry-6366F1)
@@ -53,7 +54,8 @@ flowchart TB
 
 ```powershell
 # 1. Acesse o diretório do projeto
-cd 03-incident-command-hub
+git clone https://github.com/geovanesantiago789/incident-command-hub.git
+cd incident-command-hub
 
 # 2. Crie e ative o ambiente virtual
 python -m venv .venv
@@ -105,7 +107,7 @@ ruff check .
 ## 5. Estrutura do Projeto
 
 ```text
-03-incident-command-hub/
+incident-command-hub/
 ├── app/
 │   ├── api/            # Rotas REST do dashboard, ciclo de vida, simulação e webhooks
 │   ├── core/           # Configuração (.env) e tratamento de erros RFC 7807
